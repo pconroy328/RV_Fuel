@@ -1,0 +1,67 @@
+# Downloaded OpenStreetMap data
+data/
+*.osm.pbf
+*.geojson
+
+# Generated databases
+*.sqlite
+*.sqlite3
+*.db
+*.sqlite3-wal
+*.sqlite3-shm
+*.sqlite3-journal
+
+# Private configuration
+config.json
+config.local.json
+.env
+.env.*
+!.env.example
+secrets/
+private/
+
+# Captured telemetry and runtime data
+logs/
+telemetry/
+captures/
+*.log
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Temporary files
+*.tmp
+*.bak
+*~
+
+# IDE files
+.vscode/
+.idea/
+
+# Local data and research
+/data/
+/archive/
+
+# Generated databases
+*.sqlite3
+*.sqlite3-*
+*.sqlite
+*.db
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Private configuration
+config.json
+config.local.json
+.env
+.env.*
+telemetry/
+logs/
+captures/

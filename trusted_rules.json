@@ -1,0 +1,119 @@
+{
+  "version": 2,
+  "dedupe_meters": 100,
+  "gasoline_keys": [
+    "fuel:gasoline",
+    "fuel:e10",
+    "fuel:ethanol_free",
+    "fuel:octane_85",
+    "fuel:octane_87",
+    "fuel:octane_89",
+    "fuel:octane_90",
+    "fuel:octane_91",
+    "fuel:octane_92",
+    "fuel:octane_93",
+    "fuel:octane_94",
+    "fuel:octane_95",
+    "fuel:octane_98",
+    "fuel:octane_100"
+  ],
+  "inferred_fuel_sources": [
+    "bp",
+    "bucees_us",
+    "caseys_general_store_us",
+    "chevron_us",
+    "maverik",
+    "phillips_66_conoco_76",
+    "pilot_flying_j",
+    "quiktrip_us",
+    "sheetz",
+    "sinclair_us",
+    "sunoco_us",
+    "valero"
+  ],
+  "travel_center_brands": [
+    "love's",
+    "ta",
+    "petro",
+    "ta express",
+    "pilot",
+    "flying j",
+    "buc-ee's"
+  ],
+  "excluded_brands": [
+    "speedco"
+  ],
+  "deferred_brands": [
+    "one9"
+  ],
+  "approved_brands": [
+    "love's",
+    "ta",
+    "petro",
+    "ta express",
+    "pilot",
+    "flying j",
+    "buc-ee's",
+    "maverik",
+    "shell",
+    "chevron",
+    "texaco",
+    "phillips 66",
+    "conoco",
+    "76",
+    "circle k",
+    "marathon",
+    "arco",
+    "murphy usa",
+    "murphy express",
+    "7-eleven",
+    "speedway",
+    "sheetz",
+    "bp",
+    "amoco",
+    "thorntons",
+    "exxon",
+    "mobil",
+    "sinclair",
+    "valero",
+    "sunoco",
+    "quiktrip",
+    "casey's general store",
+    "wawa"
+  ],
+  "source_dates": {
+    "default": "2026-11-28",
+    "murphy_usa_us": "2026-11-14"
+  },
+  "inferred_tier2_rules": [
+    {
+      "source": "pilot_flying_j",
+      "brands": [
+        "pilot",
+        "flying j"
+      ],
+      "rv_access": [
+        "likely"
+      ],
+      "name_contains": "travel center"
+    },
+    {
+      "source": "bucees_us",
+      "brands": [
+        "buc-ee's"
+      ],
+      "rv_access": [
+        "likely"
+      ]
+    },
+    {
+      "source": "maverik",
+      "brands": [
+        "maverik"
+      ],
+      "rv_access": [
+        "rv_amenity"
+      ]
+    }
+  ]
+}
