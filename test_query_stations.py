@@ -1,7 +1,7 @@
 import sqlite3
 import unittest
 from types import SimpleNamespace
-from query_stations import distance_bearing, fuel_status, search
+from query_stations import distance_bearing, fuel_status, search, arrival_risk, source_dates, unique_fallback
 
 class SearchTests(unittest.TestCase):
     def setUp(self):
@@ -25,7 +25,7 @@ class SearchTests(unittest.TestCase):
         self.assertEqual(fuel_status(None,[15,25,30,40]),'UNKNOWN')
     def test_filter_and_rank(self):
         self.add(1,.5,'inferred'); self.add(2,1); self.add(3,.1,tier=3); self.add(4,.1,'no'); self.add(5,-.2); self.add(6,.2)
-        self.assertEqual(self.ids(),[6,2,1])
+        self.assertEqual(self.ids(),[6,1,2])
     def test_reserve_priority(self):
         self.add(1,1.8); self.add(2,.5,'inferred'); self.add(3,3)
         self.assertEqual(self.ids(high=300),[2,1])
@@ -43,5 +43,24 @@ class SearchTests(unittest.TestCase):
     def test_heading_wrap(self):
         self.add(1,-.01,lat=.2)
         self.assertEqual(self.ids(0),[1])
+
+    def test_arrival_risk(self):
+        for value, expected in [(None,None),(0,'UNREACHABLE'),(.1,'CRITICAL'),(5,'HIGH'),(15,'MODERATE'),(25,'LOW')]:
+            self.assertEqual(arrival_risk(value),expected)
+        self.assertEqual(arrival_risk(6,(10,20,30)),'CRITICAL')
+    def test_critical_reachable(self):
+        self.a.fuel=5
+        self.add(1,.18); self.add(2,.3)
+        rows,_=search(self.db,self.a,0,100,90,True)
+        self.assertEqual([r['id'] for r in rows],[1])
+        self.assertEqual(rows[0]['arrival_risk'],'CRITICAL')
+    def test_source_dates(self):
+        self.add(1,.1); self.add(2,.2); self.add(3,.3,tier=3)
+        self.db.execute("UPDATE stations SET source_date='2026-01-01' WHERE id=1")
+        self.db.execute("UPDATE stations SET source_date='2026-02-01' WHERE id=2")
+        self.db.execute("UPDATE stations SET source_date='2025-01-01' WHERE id=3")
+        self.assertEqual(source_dates(self.db),['2026-01-01','2026-02-01'])
+    def test_unique_fallback(self):
+        self.assertEqual(unique_fallback([{'id':1}],[{'id':1},{'id':2}]),[{'id':2}])
 
 if __name__=='__main__': unittest.main()

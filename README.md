@@ -2,7 +2,7 @@
 
 An offline fuel-stop advisory tool for gasoline-powered recreational vehicles. RV Fuel Monitor estimates remaining driving range and identifies trusted fuel stations near the vehicle or ahead of its current heading, without requiring a planned route or destination.
 
-**Status:** v0.1.0 — standalone command-line tools. Live telemetry and a dashboard are planned, not implemented in this release.
+**Status:** development after v0.1.0 — standalone command-line tools. Live telemetry and a dashboard are planned, not implemented in this release.
 
 ## Features
 
@@ -78,7 +78,7 @@ The builder assigns tiers using retailer identity, gasoline evidence, RV-related
 
 The development snapshot produced 1,656 trusted candidates: 835 with explicit gasoline evidence and 821 with inferred gasoline availability, across Love's, Pilot, Flying J, Maverik, TA, Petro and Buc-ee's. Counts will vary with source data and rules.
 
-Fuel-mode results prioritize preserving the conservative reserve, then gasoline confidence and proximity; when reserve use is necessary, proximity takes precedence. Critically low estimated arrival fuel is still displayed as advisory information. Nearby alternatives may overlap ahead results in this release.
+Fuel-mode results prioritize preserving the conservative reserve, then proximity, with tier and RV evidence as tie-breakers. Gasoline confidence is diagnostic only. Critically low estimated arrival fuel is still displayed as advisory information. Nearby alternatives exclude stations already displayed in the ahead list. Arrival risk uses conservative arrival fuel: LOW at 25% or above, MODERATE at 15–25%, HIGH at 5–15%, and CRITICAL below 5% but above zero. Lower bounds are inclusive. Unreachable stations are excluded. Configure the three boundaries with `--arrival-thresholds 5 15 25`.
 
 ## Data and licensing
 
@@ -90,11 +90,10 @@ The MIT license in this repository applies to the project's software, not automa
 
 This is a driver advisory tool, not a navigation or safety assurance system. Database coverage, current operation, fuel availability, opening hours and RV access are not guaranteed. Heading-based searches cannot account for road topology, mountain passes, detours or barriers. Fuel gauge readings and MPG estimates can be inaccurate. Verify stops and maintain adequate fuel margins; do not interact with the interface while driving.
 
-Source dates in the current rules are manually configured for the development snapshot and must be updated when refreshing data. The query's database-wide source date may display `unknown`. Station-level dates are retained. Nationwide completeness and Raspberry Pi road performance have not yet been validated.
+Source dates in the current rules are manually configured for the development snapshot and must be updated when refreshing data. The query reports the date range of trusted station records, not a live verification date. Station-level dates are retained. Nationwide completeness and Raspberry Pi road performance have not yet been validated.
 
 ## Roadmap
 
-- Refine ranking, arrival-risk labels and station presentation.
 - Subscribe to GPS and vehicle fuel telemetry over MQTT.
 - Integrate fuel economy estimates from Node-RED.
 - Publish continuous fuel advisory status over MQTT.

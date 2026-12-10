@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+- Query engine v05: distance-first ranking within reserve groups; gasoline confidence retained as diagnostic data.
+- Configurable conservative arrival-risk labels; critical reachable stations remain eligible.
+- Nearby alternatives exclude displayed ahead stations.
+- Display city, state and retailer reference; report trusted-record source dates.
+- Added regression tests for risk, reachability, dates and duplicate removal.
+
 ## [0.1.0] — 2026-12-08
 
 Initial standalone development release.
