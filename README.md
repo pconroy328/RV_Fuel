@@ -78,7 +78,7 @@ The builder assigns tiers using retailer identity, gasoline evidence, RV-related
 
 The development snapshot produced 1,656 trusted candidates: 835 with explicit gasoline evidence and 821 with inferred gasoline availability, across Love's, Pilot, Flying J, Maverik, TA, Petro and Buc-ee's. Counts will vary with source data and rules.
 
-Fuel-mode results prioritize preserving the conservative reserve, then proximity, with tier and RV evidence as tie-breakers. Gasoline confidence is diagnostic only. Critically low estimated arrival fuel is still displayed as advisory information. Nearby alternatives exclude stations already displayed in the ahead list. Arrival risk uses conservative arrival fuel: LOW at 25% or above, MODERATE at 15–25%, HIGH at 5–15%, and CRITICAL below 5% but above zero. Lower bounds are inclusive. Unreachable stations are excluded. Configure the three boundaries with `--arrival-thresholds 5 15 25`.
+Ahead fuel-mode results prioritize preserving the conservative reserve, ranking those stations farthest first to maximize distance between fuel stops. Reachable stations below reserve follow, nearest first. Nearby alternatives always rank nearest first. Tier and RV evidence break distance ties. Gasoline confidence is diagnostic only. Critically low estimated arrival fuel is still displayed as advisory information. Nearby alternatives exclude stations already displayed in the ahead list. Arrival risk uses conservative arrival fuel: LOW at 25% or above, MODERATE at 15–25%, HIGH at 5–15%, and CRITICAL below 5% but above zero. Lower bounds are inclusive. Unreachable stations are excluded. Configure the three boundaries with `--arrival-thresholds 5 15 25`.
 
 ## Data and licensing
 
@@ -102,3 +102,6 @@ Source dates in the current rules are manually configured for the development sn
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+### Emergency fuel search (v07)
+The MQTT service automatically searches all directions across tiers 1–3 when the best normal arrival estimate is below the critical threshold or no normal candidates exist. With no ahead candidates but adequate nearby fuel options, it searches trusted stations in all directions. `--allow-tier4` enables a last-resort search of tier 4 with confirmed or inferred gasoline only. Tier 0 and unknown gasoline are never suggested. Beyond-range diagnostic results are limited to a search radius of max(100, conservative range + 50) estimated road miles; stop safely and arrange assistance rather than attempting to reach them. The dashboard offers a manual tier 3 view during normal operation, intended for parked use. Normal ranking is unchanged. Additional lists increase MQTT payload size temporarily.

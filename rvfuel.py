@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Patrick Conroy - DoNotFreezeSoftware.com
 """RV fuel advisory MQTT service; fuel telemetry is simulated in this release."""
 import argparse
 import json
@@ -11,7 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
-from query_stations import search, source_dates, unique_fallback, fuel_status
+from query_stations import search, source_dates, unique_fallback, fuel_status, emergency_search
 
 
 def parse_gps(payload):
@@ -70,6 +71,8 @@ def build_payload(db, args, fix, heading, dates, now=None):
                 conservativeRangeToReserve=reserve*safe_mpg,
                 warning=fuel_status(args.fuel, args.thresholds))
     ahead, nearby = [], []
+    emergency_status, emergency, beyond = None, [], []
+    other = []
     if valid:
         q = SimpleNamespace(**vars(args))
         q.lat, q.lon = fix['lat'], fix['lon']
@@ -78,6 +81,9 @@ def build_payload(db, args, fix, heading, dates, now=None):
             ahead, _ = search(db, q, 0, reach, heading, True)
         nearby, _ = search(db, q, 0, min(args.fallback_radius, reach), None, True)
         nearby = unique_fallback(ahead[:args.limit], nearby)
+        emergency_status, emergency, beyond = emergency_search(db,q,reach,ahead,nearby)
+        if emergency_status == "normal":
+            other,_ = search(db,q,0,reach,None,True,(3,))
     status = ('GPS_UNAVAILABLE' if not fix else 'GPS_STALE') if not valid else 'OK'
     station_status = None
     if valid:
@@ -88,8 +94,42 @@ def build_payload(db, args, fix, heading, dates, now=None):
                 status=status, simulation=True, gpsSimulated=args.simulate, gpsValid=valid,
                 fuelValid=False, simulatedFuelValid=True, gpsAgeSeconds=age,
                 heading=heading if valid else None, fuel=fuel,
-                stations=dict(aheadCount=len(ahead), nearbyCount=len(nearby), ahead=ahead[:args.limit], nearby=nearby[:args.limit], status=station_status, sourceDates=dates),
+                stations=dict(aheadCount=len(ahead), nearbyCount=len(nearby), ahead=ahead[:args.limit], nearby=nearby[:args.limit], status=station_status, sourceDates=dates, emergencyStatus=emergency_status, emergencyCount=len(emergency), otherCount=len(other), emergency=emergency[:args.limit], beyondRange=beyond, other=other[:args.limit]),
                 warning='SIMULATED FUEL AND MPG. Estimated distances; station access and availability not guaranteed.')
+
+
+# Keep display inputs intact where rounding could change a displayed value or arrow.
+STATION_FIELDS = (
+    'id', 'ref', 'brand', 'name', 'city', 'state', 'address',
+    'latitude', 'longitude', 'gasoline', 'rv_access', 'tier',
+    'opening_hours', 'road_miles', 'bearing', 'conservative_pct',
+    'arrival_risk',
+)
+STATION_LISTS = ('ahead', 'nearby', 'emergency', 'beyondRange', 'other')
+
+
+def compact_station(station):
+    result = {key: station[key] for key in STATION_FIELDS if key in station}
+    for key in ('latitude', 'longitude'):
+        if result.get(key) is not None:
+            result[key] = round(result[key], 6)
+    pct = result.get('conservative_pct')
+    if pct is not None and pct >= 0.01:
+        # Never cross an integer threshold or turn a positive value into zero.
+        reduced = math.floor(pct * 100) / 100
+        if math.floor(reduced) == math.floor(pct) and reduced > 0:
+            result['conservative_pct'] = reduced
+    return result
+
+
+def encode_payload(payload, debug=False):
+    if not debug:
+        stations = dict(payload['stations'])
+        for key in STATION_LISTS:
+            if key in stations:
+                stations[key] = [compact_station(s) for s in stations[key]]
+        payload = dict(payload, stations=stations)
+    return json.dumps(payload, separators=(',', ':'), allow_nan=False)
 
 
 def main():
@@ -104,8 +144,10 @@ def main():
     modes.add_argument('--simulate', action='store_true')
     p.add_argument('--no-mqtt', action='store_true')
     p.add_argument('--once', action='store_true')
+    p.add_argument('--debug-payload', action='store_true', help='Include full station diagnostics in output')
     for name, default in [('fuel',60),('mpg',7.5),('tank',55),('reserve',25),('margin',.15),('road-factor',1.15),('angle',30),('fallback-radius',30),('interval',5),('gps-max-age',30),('minimum-speed',5),('lat',39.0),('lon',-105.0),('heading',0),('speed',60)]:
         p.add_argument('--'+name,type=float,default=default)
+    p.add_argument('--allow-tier4',action='store_true',help='Last resort: include tier 4 with gasoline evidence only')
     p.add_argument('--limit',type=int,default=10)
     p.add_argument('--thresholds',type=float,nargs=4,default=[15,25,30,40])
     p.add_argument('--arrival-thresholds',type=float,nargs=3,default=[5,15,25])
@@ -140,7 +182,7 @@ def main():
                 state.update(dict(lat=a.lat,lon=a.lon,speed=a.speed,track=a.heading%360,stamp=time.time()),a.minimum_speed,a.gps_max_age)
             fix,heading=state.snapshot()
             payload=build_payload(db,a,fix,heading,dates)
-            encoded=json.dumps(payload,allow_nan=False)
+            encoded=encode_payload(payload,a.debug_payload)
             if client and client.is_connected(): client.publish(a.output_topic,encoded,qos=0,retain=False)
             print(encoded,flush=True)
             if a.once: break

@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+- v10: compact MQTT JSON and omit internal station diagnostics by default; use `--debug-payload` for full records. Preserve ranking, station lists and display inputs.
+
+- v09: use identical conservative arrival fuel formatting in station rows and details; add project copyright headers.
+- Database builder v03: enrich fuel station identities from matching shop records without changing trust tiers; index source and reference.
+
+- Dashboard: station details dialog, address fallback, compact rows, emergency-only display, nonzero sub-percent fuel and untruncated emergency/other counts.
+
+- Query engine v06: reserve-preserving ahead stations rank farthest first; below-reserve and nearby stations rank nearest first. Added regression tests.
+
 - Query engine v05: distance-first ranking within reserve groups; gasoline confidence retained as diagnostic data.
 - Configurable conservative arrival-risk labels; critical reachable stations remain eligible.
 - Nearby alternatives exclude displayed ahead stations.
@@ -32,3 +41,6 @@ Initial standalone development release.
 - Source dates are manually configured and the database-wide date may be unknown.
 - Ahead and nearby results can overlap; confidence-first ranking can favor distant stations.
 - Live MQTT telemetry, dashboard and Raspberry Pi road testing are not included.
+
+## v07
+- Add emergency search, separate beyond-range diagnostics and manual tier 3 view.

@@ -65,3 +65,7 @@ config.local.json
 telemetry/
 logs/
 captures/
+
+# Dashboard dependencies
+node_modules/
+/dashboard/mqtt.min.js

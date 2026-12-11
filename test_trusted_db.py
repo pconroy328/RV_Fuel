@@ -1,9 +1,10 @@
+# Copyright (c) 2026 Patrick Conroy - DoNotFreezeSoftware.com
 import json
 import tempfile
 import unittest
 from pathlib import Path
 import sqlite3
-from build_trusted_db import classify, build
+from build_trusted_db import classify, build, load
 
 RULES = json.loads(Path(__file__).with_name('trusted_rules.json').read_text())
 
@@ -37,6 +38,28 @@ class Tests(unittest.TestCase):
                 self.assertEqual(tier,expected)
                 if tier == 2:
                     self.assertEqual(gas,'inferred')
+
+    def test_shop_identity(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d)
+            base = {'addr:country':'US','addr:street_address':'123 Main St',
+                    'addr:city':'Example','addr:state':'CO'}
+            fuel = dict(base, ref='123', amenity='fuel', **{'fuel:octane_87':'yes'})
+            shop = dict(base, ref='123_SHOP', shop='convenience', brand='Speedway', name='Speedway')
+            def feature(props):
+                return {'properties':props,'geometry':{'type':'Point','coordinates':[-104,39]}}
+            path = p/'seven_eleven_ca_us.geojson'
+            path.write_text(json.dumps({'features':[feature(fuel),feature(shop)]}))
+            rows, counts = load(p,RULES)
+            self.assertEqual(rows[0]['name'],'Speedway')
+            self.assertEqual(rows[0]['brand'],'')
+            self.assertEqual(rows[0]['tier'],3)
+            self.assertEqual(json.loads(rows[0]['tags_json']),fuel)
+            self.assertEqual(counts['shop_identity_enriched'],1)
+            shop['addr:street_address'] = '999 Other St'
+            path.write_text(json.dumps({'features':[feature(fuel),feature(shop)]}))
+            rows, counts = load(p,RULES)
+            self.assertEqual(rows[0]['name'],'Unnamed fuel location')
 
     def test_build(self):
         with tempfile.TemporaryDirectory() as d:

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Patrick Conroy - DoNotFreezeSoftware.com
 """Offline fuel station search. Distances are estimates, not routed distances."""
 import argparse
 import json
@@ -46,12 +47,12 @@ def distance_bearing(lat, lon, lat2, lon2):
     return distance, bearing
 
 
-def candidates(db, lat, lon, radius):
+def candidates(db, lat, lon, radius, tiers=(1,2)):
     angle = min(math.pi, radius/EARTH_MI)
     delta = math.degrees(angle)
     south, north = max(-90, lat-delta), min(90, lat+delta)
-    sql = 'SELECT s.id,s.source,s.feature_id,s.ref,s.brand,s.name,s.city,s.state,s.address,s.latitude,s.longitude,s.gasoline,s.rv_access,s.tier,s.reason,s.source_date,s.opening_hours FROM station_rtree r JOIN stations s ON s.id=r.id WHERE s.tier IN (1,2) AND r.max_latitude>=? AND r.min_latitude<=?'
-    args = [south, north]
+    sql = 'SELECT s.id,s.source,s.feature_id,s.ref,s.brand,s.name,s.city,s.state,s.address,s.latitude,s.longitude,s.gasoline,s.rv_access,s.tier,s.reason,s.source_date,s.opening_hours FROM station_rtree r JOIN stations s ON s.id=r.id WHERE s.tier IN (' + ",".join("?" for _ in tiers) + ') AND r.max_latitude>=? AND r.min_latitude<=?'
+    args = [*tiers, south, north]
     if south > -90 and north < 90:
         width = math.degrees(math.asin(min(1, math.sin(angle)/math.cos(math.radians(lat)))))
         west, east = lon-width, lon+width
@@ -67,11 +68,11 @@ def candidates(db, lat, lon, radius):
     return db.execute(sql, args)
 
 
-def search(db, a, low, high, heading=None, fuel=False):
+def search(db, a, low, high, heading=None, fuel=False, tiers=(1,2), beyond=False):
     results = []
     factor = a.road_factor if heading is not None or fuel else 1
-    for row in candidates(db, a.lat, a.lon, high/factor):
-        if row['tier'] not in (1, 2) or row['gasoline'] not in ('confirmed', 'inferred'):
+    for row in candidates(db, a.lat, a.lon, high/factor, tiers):
+        if row['tier'] not in tiers or row['gasoline'] not in ('confirmed', 'inferred'):
             continue
         air, bearing = distance_bearing(a.lat, a.lon, row['latitude'], row['longitude'])
         road = air*a.road_factor
@@ -83,18 +84,41 @@ def search(db, a, low, high, heading=None, fuel=False):
         if a.fuel is not None:
             arrival = a.fuel - 100*road/(a.mpg*a.tank)
             conservative = a.fuel - 100*road/(a.mpg*(1-a.margin)*a.tank)
-            if conservative <= 0:
+            if conservative <= 0 and not beyond:
                 continue
         preserves = conservative >= a.reserve if conservative is not None else None
         result = {k: row[k] for k in ('id','source','feature_id','ref','brand','city','state','address','latitude','longitude','gasoline','rv_access','tier','reason','source_date','opening_hours')}
         result.update(name=row['name'] or row['brand'] or 'Unnamed station', air_miles=air, road_miles=road, bearing=bearing, deviation=deviation, arrival_pct=arrival, conservative_pct=conservative, preserves_reserve=preserves)
         result['arrival_risk'] = arrival_risk(conservative, getattr(a, 'arrival_thresholds', DEFAULT_ARRIVAL_THRESHOLDS))
-        # Prefer earlier stops; gasoline evidence is diagnostic only.
+        # Ahead: maximize distance while preserving reserve. Otherwise prefer proximity.
+        # Gasoline evidence is diagnostic only.
         rv_quality = {'rv_amenity': 0, 'likely': 1}.get(row['rv_access'], 2)
-        score = (not preserves, road, row['tier'], rv_quality) if fuel else (distance, row['tier'], rv_quality)
+        if fuel and heading is not None:
+            score = (not preserves, -road if preserves else road, row['tier'], rv_quality)
+        else:
+            score = (distance, row['tier'], rv_quality)
         results.append((score, row['id'], result))
     results.sort(key=lambda item: (item[0], item[1]))
     return [item[2] for item in results], len(results)
+
+
+def emergency_search(db, a, reach, ahead, nearby):
+    """Separate emergency results; never alter normal ranking."""
+    best = max((r['conservative_pct'] for r in ahead + nearby), default=0)
+    trigger = best < getattr(a, 'arrival_thresholds', DEFAULT_ARRIVAL_THRESHOLDS)[0]
+    if not trigger and ahead:
+        return 'normal', [], []
+    # Full range, all directions; include lower confidence only with gasoline evidence.
+    tiers = (1,2,3) if trigger else (1,2)
+    rows, _ = search(db,a,0,reach,None,True,tiers)
+    if trigger and not rows and getattr(a,'allow_tier4',False):
+        rows,_ = search(db,a,0,reach,None,True,(4,))
+    if rows:
+        return ('emergency' if trigger else 'no_ahead'), rows, []
+    # Beyond-range results are diagnostic only, never reachable suggestions.
+    distant,_ = search(db,a,0,max(100,reach+50),None,True,(1,2,3),True)
+    distant = [r for r in distant if r['conservative_pct'] <= 0]
+    return 'no_range', [], distant[:3]
 
 
 def main():

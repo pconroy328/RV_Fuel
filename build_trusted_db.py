@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Patrick Conroy - DoNotFreezeSoftware.com
 """Build an offline retailer station database. Standard library only."""
 import argparse
 import json
@@ -74,12 +75,32 @@ def classify(p, source, rules):
     return gas, rv, tier, reason
 
 
+def shop_identity(features):
+    shops = defaultdict(list)
+    for f in features:
+        p = f.get('properties') or {}
+        ref = str(p.get('ref') or '')
+        if ref.endswith('_SHOP') and p.get('shop') == 'convenience':
+            shops[ref[:-5]].append(p)
+    return shops
+
+
+def matched_shop(p, shops):
+    if p.get('amenity') != 'fuel' or not p.get('ref'):
+        return None
+    keys = ('addr:street_address', 'addr:city', 'addr:state', 'addr:country')
+    candidates = [s for s in shops.get(str(p['ref']), [])
+                  if all(norm(p.get(k)) and norm(p.get(k)) == norm(s.get(k)) for k in keys)]
+    return candidates[0] if len(candidates) == 1 else None
+
+
 def load(directory, rules):
     counts = Counter()
     rows = []
     for path in sorted(directory.glob('*.geojson')):
         source = path.stem
         data = json.loads(path.read_text())
+        shops = shop_identity(data['features']) if source == 'seven_eleven_ca_us' else {}
         for f in data['features']:
             counts['input'] += 1
             p = f.get('properties') or {}
@@ -97,7 +118,14 @@ def load(directory, rules):
                 counts['invalid_geometry'] += 1
                 continue
             gas, rv, tier, reason = classify(p, source, rules)
-            rows.append(dict(source=source, feature_id=str(f.get('id') or ''), ref=str(p.get('ref') or ''), latitude=lat, longitude=lon, name=str(p.get('name') or p.get('brand') or 'Unnamed fuel location'), brand=str(p.get('brand') or ''), address=str(p.get('addr:street_address') or ''), city=str(p.get('addr:city') or ''), state=str(p.get('addr:state') or ''), postcode=str(p.get('addr:postcode') or ''), phone=str(p.get('phone') or ''), website=str(p.get('website') or ''), opening_hours=str(p.get('opening_hours') or ''), gasoline=gas, rv_access=rv, tier=tier, reason=reason, source_date=rules['source_dates'].get(source, rules['source_dates']['default']), tags_json=json.dumps(p, ensure_ascii=False)))
+            shop = matched_shop(p, shops)
+            display_name = str(p.get('name') or p.get('brand') or 'Unnamed fuel location')
+            if shop and display_name == 'Unnamed fuel location':
+                display_name = str(shop.get('name') or shop.get('brand') or display_name)
+                if display_name != 'Unnamed fuel location':
+                    reason += '; identity=matched_shop; shop_ref=' + str(shop['ref'])
+                    counts['shop_identity_enriched'] += 1
+            rows.append(dict(source=source, feature_id=str(f.get('id') or ''), ref=str(p.get('ref') or ''), latitude=lat, longitude=lon, name=display_name, brand=str(p.get('brand') or ''), address=str(p.get('addr:street_address') or ''), city=str(p.get('addr:city') or ''), state=str(p.get('addr:state') or ''), postcode=str(p.get('addr:postcode') or ''), phone=str(p.get('phone') or ''), website=str(p.get('website') or ''), opening_hours=str(p.get('opening_hours') or ''), gasoline=gas, rv_access=rv, tier=tier, reason=reason, source_date=rules['source_dates'].get(source, rules['source_dates']['default']), tags_json=json.dumps(p, ensure_ascii=False)))
     return rows, counts
 
 
@@ -140,6 +168,7 @@ def build(directory, output, rules):
         CREATE TABLE metadata(key TEXT PRIMARY KEY,value TEXT);
         CREATE INDEX station_tier ON stations(tier);
         CREATE INDEX station_brand ON stations(brand);
+        CREATE INDEX idx_station_source_ref ON stations(source,ref);
         CREATE INDEX source_station ON station_sources(station_id);
         CREATE VIEW recommended_stations AS SELECT * FROM stations WHERE tier IN (1,2);''')
         for i, group in enumerate(groups, 1):
